@@ -6,9 +6,9 @@ import { HttpClient } from '@angular/common/http';
 })
 export class ClientService {
 
-  private apiUrl = 'http://localhost:5115/api/client';
-  private dashboardUrl = 'http://localhost:5115/api/dashboard';
-  private coworkerUrl = 'http://localhost:5115/api/coworker';
+  private apiUrl = '/api/client';
+  private dashboardUrl = '/api/dashboard';
+  private coworkerUrl = '/api/coworker';
   constructor(private http: HttpClient) { }
 
 

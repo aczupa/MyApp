@@ -12,24 +12,34 @@ namespace MyApp.api
         {
             var builder = WebApplication.CreateBuilder(args);
 
-            // Add services to the container.
+            // Controllers
             builder.Services.AddControllers()
-    .AddJsonOptions(o => o.JsonSerializerOptions.Converters.Add(new JsonStringEnumConverter()));
-            // Learn more about configuring Swagger/OpenAPI at https://aka.ms/aspnetcore/swashbuckle
+                .AddJsonOptions(o =>
+                    o.JsonSerializerOptions.Converters.Add(
+                        new JsonStringEnumConverter()));
+
             builder.Services.AddEndpointsApiExplorer();
             builder.Services.AddSwaggerGen();
-            builder.Services.AddDbContext<AppDbContext>(o =>
-    o.UseSqlServer(builder.Configuration.GetConnectionString("DefaultConnection")));
+
+            // Database
+            builder.Services.AddDbContext<AppDbContext>(options =>
+                options.UseSqlServer(
+                    builder.Configuration.GetConnectionString("DefaultConnection")));
+
+            // Identity
             builder.Services.AddAuthorization();
+
             builder.Services.AddIdentityApiEndpoints<IdentityUser>()
                 .AddRoles<IdentityRole>()
                 .AddEntityFrameworkStores<AppDbContext>();
 
             builder.Services.AddCors(options =>
             {
-                options.AddPolicy("AllowAngular",
-                    policy => policy
-                        .WithOrigins("http://localhost:4200")
+                options.AddPolicy("AllowAngular", policy =>
+                    policy
+                        .WithOrigins(
+                            "http://localhost:4200",
+                            "https://compta.gearhost.io")
                         .AllowAnyHeader()
                         .AllowAnyMethod());
             });
@@ -37,20 +47,34 @@ namespace MyApp.api
 
             var app = builder.Build();
 
+            // Initialisation des rôles
             using (var scope = app.Services.CreateScope())
             {
-                var roleManager = scope.ServiceProvider.GetRequiredService<RoleManager<IdentityRole>>();
-                var userManager = scope.ServiceProvider.GetRequiredService<UserManager<IdentityUser>>();
+                var roleManager = scope.ServiceProvider
+                    .GetRequiredService<RoleManager<IdentityRole>>();
+
+                var userManager = scope.ServiceProvider
+                    .GetRequiredService<UserManager<IdentityUser>>();
 
                 if (!await roleManager.RoleExistsAsync("Admin"))
-                    await roleManager.CreateAsync(new IdentityRole("Admin"));
+                {
+                    await roleManager.CreateAsync(
+                        new IdentityRole("Admin"));
+                }
 
                 var admin = await userManager.FindByEmailAsync("test@test.com");
-                if (admin != null && !await userManager.IsInRoleAsync(admin, "Admin"))
-                    await userManager.AddToRoleAsync(admin, "Admin");
+
+                if (admin != null &&
+                    !await userManager.IsInRoleAsync(admin, "Admin"))
+                {
+                    await userManager.AddToRoleAsync(
+                        admin, "Admin");
+                }
             }
 
-            // Configure the HTTP request pipeline.
+            app.UseCors("AllowAngular");
+
+            // Middleware
             if (app.Environment.IsDevelopment())
             {
                 app.UseSwagger();
@@ -58,14 +82,22 @@ namespace MyApp.api
             }
 
             app.UseHttpsRedirection();
-            app.UseCors("AllowAngular");
+
+            app.UseDefaultFiles();
+            app.UseStaticFiles();
 
             app.UseAuthentication();
             app.UseAuthorization();
 
-            app.MapIdentityApi<IdentityUser>();
+            app.MapGroup("/api/auth").MapIdentityApi<IdentityUser>();
+
+            // API Controllers
             app.MapControllers();
-            app.Run();
+
+            // Angular routing
+            app.MapFallbackToFile("{*path:regex(^(?!api/|swagger).*$)}", "index.html");
+
+            await app.RunAsync();
         }
     }
 }
