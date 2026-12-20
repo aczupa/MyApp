@@ -1,0 +1,194 @@
+name: Build and Deploy MyApp to GearHost
+
+on:
+  push:
+    branches:
+      - main
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: windows-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: myapp/package-lock.json
+
+      - name: Install Angular dependencies
+        working-directory: myapp
+        run: npm ci
+
+      - name: Build Angular
+        working-directory: myapp
+        run: npx ng build --configuration production
+
+      - name: Setup .NET 8
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '8.0.x'
+
+      - name: Publish ASP.NET Core API
+        shell: pwsh
+        run: |
+          dotnet publish MyApp.api/MyApp.api.csproj `
+            -c Release `
+            -o "${{ runner.temp }}/myapp-publish"
+
+          if ($LASTEXITCODE -ne 0) {
+            throw "dotnet publish failed"
+          }
+
+      - name: Remove development configuration
+        shell: pwsh
+        run: |
+          $output = "${{ runner.temp }}/myapp-publish"
+          Remove-Item "$output/appsettings.Development.json" -ErrorAction SilentlyContinue
+
+      - name: Verify published files
+        shell: pwsh
+        run: |
+          $output = "${{ runner.temp }}/myapp-publish"
+
+          $files = @(
+            "$output/web.config",
+            "$output/MyApp.api.dll",
+            "$output/wwwroot/index.html"
+          )
+
+          foreach ($file in $files) {
+            if (!(Test-Path $file)) {
+              throw "Missing file: $file"
+            }
+          }
+
+      - name: Upload build artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: myapp-publish
+          path: ${{ runner.temp }}/myapp-publish/
+          retention-days: 7
+          if-no-files-found: error
+
+  deploy:
+    if: github.event_name == 'workflow_dispatch'
+    needs: build
+    runs-on: ubuntu-latest
+    environment: production
+
+    steps:
+      - name: Download build artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: myapp-publish
+          path: publish
+
+      - name: Add production database configuration
+        shell: bash
+        env:
+          DB_CONNECTION: ${{ secrets.DB_CONNECTION }}
+        run: |
+          set -euo pipefail
+
+          if [ -z "$DB_CONNECTION" ]; then
+            echo "Missing DB_CONNECTION secret"
+            exit 1
+          fi
+
+          python3 - <<'PY'
+          import json
+          import os
+          from pathlib import Path
+
+          path = Path("publish/appsettings.json")
+
+          if path.exists():
+              data = json.loads(path.read_text(encoding="utf-8"))
+          else:
+              data = {
+                  "Logging": {
+                      "LogLevel": {
+                          "Default": "Information",
+                          "Microsoft.AspNetCore": "Warning"
+                      }
+                  },
+                  "AllowedHosts": "*"
+              }
+
+          data.setdefault("ConnectionStrings", {})["DefaultConnection"] = os.environ["DB_CONNECTION"]
+
+          path.write_text(
+              json.dumps(data, ensure_ascii=False, indent=2),
+              encoding="utf-8"
+          )
+          PY
+
+      - name: Verify package before deployment
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          test -f publish/web.config
+          test -f publish/MyApp.api.dll
+          test -f publish/wwwroot/index.html
+          test -f publish/appsettings.json
+          test ! -f publish/appsettings.Development.json
+
+      - name: Create deployment ZIP
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          cd publish
+          zip -qr ../site.zip .
+
+      - name: Deploy to GearHost
+        shell: bash
+        env:
+          OCTANE_DEPLOY_TOKEN: ${{ secrets.OCTANE_DEPLOY_TOKEN }}
+        run: |
+          set -euo pipefail
+
+          if [ -z "$OCTANE_DEPLOY_TOKEN" ]; then
+            echo "Missing OCTANE_DEPLOY_TOKEN secret"
+            exit 1
+          fi
+
+          http_code=$(curl -sS -o deploy-response.json -w "%{http_code}" \
+            -H "Authorization: Bearer $OCTANE_DEPLOY_TOKEN" \
+            -F "artifact=@site.zip" \
+            "https://octane.gearhost.com/push/")
+
+          echo "HTTP status: $http_code"
+
+          python3 - "$http_code" <<'PY'
+          import json
+          import sys
+          from pathlib import Path
+
+          http_code = int(sys.argv[1])
+
+          try:
+              result = json.loads(
+                  Path("deploy-response.json").read_text(encoding="utf-8")
+              )
+          except (ValueError, OSError):
+              raise SystemExit("GearHost returned invalid JSON")
+
+          print("Deployment status:", result.get("status"))
+          print("Deployment code:", result.get("code"))
+          print("Deployment message:", result.get("message"))
+
+          if not 200 <= http_code < 300 or result.get("status") != "success":
+              reason = result.get("code") or result.get("message") or "unknown error"
+              raise SystemExit(f"GearHost deployment failed: {reason}")
+          PY

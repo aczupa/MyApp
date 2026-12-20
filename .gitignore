@@ -485,3 +485,8 @@ $RECYCLE.BIN/
 
 MyApp.api/appsettings.json
 MyApp.api/appsettings.Development.json
+
+# Deployment files
+MyApp.api/site.zip
+MyApp.api/publish/
+MyApp.api/wwwroot/

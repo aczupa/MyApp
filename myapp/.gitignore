@@ -40,3 +40,9 @@ testem.log
 # System files
 .DS_Store
 Thumbs.db
+
+MyApp.api/site.zip
+MyApp.api/publish/
+MyApp.api/wwwroot/
+MyApp.api/appsettings.json
+MyApp.api/appsettings.Development.json

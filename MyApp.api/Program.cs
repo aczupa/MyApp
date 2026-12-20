@@ -89,13 +89,16 @@ namespace MyApp.api
             app.UseAuthentication();
             app.UseAuthorization();
 
+
+
             app.MapGroup("/api/auth").MapIdentityApi<IdentityUser>();
 
             // API Controllers
             app.MapControllers();
 
             // Angular routing
-            app.MapFallbackToFile("{*path:regex(^(?!api/|swagger).*$)}", "index.html");
+            // Angular routing
+            app.MapFallbackToFile("index.html");
 
             await app.RunAsync();
         }
