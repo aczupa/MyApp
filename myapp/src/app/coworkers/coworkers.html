@@ -1,9 +1,13 @@
 <div class="barre">
-  <button routerLink="/clients">Clients</button>
-  <button routerLink="/dashboard">Tableau de bord</button>
+  <div class="gauche">
+    <button routerLink="/clients">Clients</button>
+    <button routerLink="/dashboard">Tableau de bord</button>
+    @if (auth.isAdmin()) {
+      <button routerLink="/utilisateurs">Utilisateurs</button>
+    }
+  </div>
   <app-logout-button />
 </div>
-
 <h2 class="titre-page">Coworkers</h2>
 
 <table>

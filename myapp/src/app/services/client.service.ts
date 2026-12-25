@@ -9,6 +9,8 @@ export class ClientService {
   private apiUrl = '/api/client';
   private dashboardUrl = '/api/dashboard';
   private coworkerUrl = '/api/coworker';
+  private utilisateurUrl = '/api/utilisateur';
+
   constructor(private http: HttpClient) { }
 
 
@@ -60,5 +62,18 @@ export class ClientService {
 
   getDashboard() {
     return this.http.get<any>(this.dashboardUrl);
+  }
+
+
+  getUtilisateurs() {
+    return this.http.get<any[]>(this.utilisateurUrl);
+  }
+
+  definirCoworker(userId: string, nom: string) {
+    return this.http.put(`${this.utilisateurUrl}/${userId}/coworker`, { nom });
+  }
+
+  retirerCoworker(userId: string) {
+    return this.http.delete(`${this.utilisateurUrl}/${userId}/coworker`);
   }
 }

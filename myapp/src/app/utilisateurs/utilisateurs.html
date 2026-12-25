@@ -1,0 +1,50 @@
+<div class="barre">
+  <div class="gauche">
+    <button routerLink="/dashboard">Tableau de bord</button>
+    <button routerLink="/coworkers">Coworkers</button>
+  </div>
+  <app-logout-button />
+</div>
+
+<h2 class="titre-page">Utilisateurs</h2>
+
+@if (message()) {
+  <p class="erreur">{{ message() }}</p>
+}
+
+<table>
+  <tr>
+    <th>E-mail</th>
+    <th>Rôle</th>
+    <th>Coworker</th>
+  </tr>
+  @for (u of utilisateurs(); track u.id) {
+    <tr>
+      <td>{{ u.email }}</td>
+      <td>
+        @if (u.isAdmin) {
+          <span class="badge">Admin</span>
+        }
+        @if (u.coworkerId) {
+          <span class="badge ok">Coworker</span>
+        }
+        @if (!u.isAdmin && !u.coworkerId) {
+          Utilisateur
+        }
+      </td>
+      <td>
+        <div class="actions">
+          <input #nom type="text" placeholder="Nom du coworker" [value]="u.coworkerNom ?? ''" />
+          <button (click)="definir(u, nom.value)">
+            {{ u.coworkerId ? 'Renommer' : 'Rendre coworker' }}
+          </button>
+          @if (u.coworkerId) {
+            <button (click)="retirer(u)">Retirer</button>
+          }
+        </div>
+      </td>
+    </tr>
+  } @empty {
+    <tr><td colspan="3">Aucun utilisateur.</td></tr>
+  }
+</table>

@@ -1,0 +1,50 @@
+:host {
+  display: block;
+  padding: 1.5rem;
+}
+
+.barre {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 1rem;
+}
+
+.gauche {
+  display: flex;
+  gap: 0.5rem;
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+
+  input {
+    padding: 8px 16px;
+    font-family: inherit;
+    font-size: 1rem;
+    color: var(--lc-navy);
+    border: 1px solid #ced4da;
+    border-radius: 25px;
+  }
+}
+
+.badge {
+  padding: 0.2rem 0.7rem;
+  border-radius: 25px;
+  font-size: 0.8rem;
+  background: #fff3cd;
+  color: #664d03;
+
+  &.ok {
+    background: #d1e7dd;
+    color: #0f5132;
+  }
+}
+
+.erreur {
+  max-width: 900px;
+  margin: 0 auto 1rem;
+  color: #842029;
+}

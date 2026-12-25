@@ -7,6 +7,7 @@ import { Register } from './register/register';
 import { ClientForm } from './client-form/client-form'; import { Coworkers } from './coworkers/coworkers';
 import { CoworkerDetail } from './coworker-detail/coworker-detail';
 import { Dashboard } from './dashboard/dashboard';
+import { Utilisateurs } from './utilisateurs/utilisateurs';
 
 
 export const routes: Routes = [
@@ -24,4 +25,5 @@ export const routes: Routes = [
   { path: 'register', component: Register },
   { path: 'coworkers', component: Coworkers, canActivate: [authGuard] },
   { path: 'coworkers/:id', component: CoworkerDetail, canActivate: [authGuard] },
+  { path: 'utilisateurs', component: Utilisateurs, canActivate: [authGuard, adminGuard] },
 ];
